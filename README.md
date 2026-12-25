@@ -37,7 +37,9 @@ Download **zipExplorer.dmg** from the [latest release](https://github.com/OpenSt
 Or with Homebrew:
 
 ```sh
-brew install --cask openstruct/tap/zipexplorer
+brew tap openstruct/tap
+brew trust --cask openstruct/tap/zipexplorer   # Homebrew asks you to trust casks from third-party taps
+brew install --cask zipexplorer
 ```
 
 Requires macOS 14 Sonoma or later, on Apple silicon or Intel.
