@@ -6,13 +6,13 @@
     <description>zipExplorer updates</description>
     <language>en</language>
     <item>
-      <title>Version 1.0.0</title>
-      <pubDate>Fri, 25 Dec 2026 16:23:58 +0000</pubDate>
-      <sparkle:version>102</sparkle:version>
-      <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+      <title>Version 1.0.1</title>
+      <pubDate>Fri, 25 Dec 2026 16:43:15 +0000</pubDate>
+      <sparkle:version>103</sparkle:version>
+      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/OpenStruct/zipExplorer/releases/tag/v1.0.0</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/OpenStruct/zipExplorer/releases/download/v1.0.0/zipExplorer.dmg" sparkle:edSignature="xWA2Uv7ZYJVG08UGndk9kzHOHHlH1wv/ccNbaNmRQVE2bzOrmI0ifOv+zvJYSggUAtn4dMDTBI3NYrPmZnQ2Dg==" length="2174117" type="application/octet-stream"/>
+      <sparkle:releaseNotesLink>https://github.com/OpenStruct/zipExplorer/releases/tag/v1.0.1</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/OpenStruct/zipExplorer/releases/download/v1.0.1/zipExplorer.dmg" sparkle:edSignature="nI0zQDo3SZqXjdaG87ZWzxd81zbDv5KKnTFZXV3yomWOgyhis/lscvHEtR+XT2J8CCY/ozWTGMAiq7/SSHTjCQ==" length="2491844" type="application/octet-stream"/>
     </item>
   </channel>
 </rss>
