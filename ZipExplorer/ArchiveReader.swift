@@ -16,6 +16,7 @@ enum ArchiveError: LocalizedError, Equatable {
     case passwordRequired
     case entryNotFound(String)
     case unsupportedEncryption(String)
+    case tooLarge(Int64)
     case cancelled
 
     var errorDescription: String? {
@@ -27,6 +28,8 @@ enum ArchiveError: LocalizedError, Equatable {
         case .entryNotFound(let p): return "\(p) isn't in the archive."
         case .unsupportedEncryption(let f):
             return "This \(f) archive is password protected. zipExplorer can open encrypted zip files, but not encrypted \(f) archives yet."
+        case .tooLarge(let limit):
+            return "Too large to preview (over \(ByteCountFormatter.string(fromByteCount: limit, countStyle: .file))). Extract it instead."
         case .cancelled: return "Cancelled."
         }
     }
@@ -98,14 +101,18 @@ struct ArchiveReader {
 
     // MARK: Extraction
 
-    /// Extracts one file to `destinationFile`.
-    func extractFile(_ path: String, password: String?, to destinationFile: URL) throws {
+    /// Extracts one file to `destinationFile` (used for previews). Stops and deletes the
+    /// output once more than `maxBytes` have actually been decompressed, whatever size the
+    /// archive claims, and when `isCancelled` turns true.
+    func extractFile(_ path: String, password: String?, to destinationFile: URL,
+                     maxBytes: Int64 = .max, isCancelled: () -> Bool = { false }) throws {
         try withArchive(password: password) { a in
             var found = false
             try forEachEntry(a) { entry in
                 guard entry.path == path, entry.isRegularFile else { archive_read_data_skip(a); return true }
                 found = true
-                try write(a, to: destinationFile)
+                try write(a, to: destinationFile, maxBytes: maxBytes, isCancelled: isCancelled)
+                Self.applyQuarantine(Self.quarantine(of: url), to: destinationFile)
                 return false
             }
             if !found { throw ArchiveError.entryNotFound(path) }
@@ -124,6 +131,9 @@ struct ArchiveReader {
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         var written = 0
         var bytes: Int64 = 0
+        // Extracted files inherit the archive's "downloaded from the internet" flag, so
+        // Gatekeeper still checks apps and scripts that came inside a downloaded zip.
+        let quarantine = Self.quarantine(of: url)
 
         try withArchive(password: password) { a in
             try forEachEntry(a) { entry in
@@ -134,12 +144,16 @@ struct ArchiveReader {
                 }
                 if entry.isDirectory {
                     try fm.createDirectory(at: target, withIntermediateDirectories: true)
+                    Self.applyQuarantine(quarantine, to: target)
                     archive_read_data_skip(a)
                 } else if entry.isRegularFile {
                     try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try write(a, to: target)
+                    // Never replace what's already there: "report.pdf" becomes "report 2.pdf".
+                    let file = Self.unusedURL(for: target)
+                    try write(a, to: file, isCancelled: isCancelled)
+                    Self.applyQuarantine(quarantine, to: file)
                     if let m = entry.modified {
-                        try? fm.setAttributes([.modificationDate: m], ofItemAtPath: target.path)
+                        try? fm.setAttributes([.modificationDate: m], ofItemAtPath: file.path)
                     }
                     written += 1
                     bytes += entry.size
@@ -175,12 +189,53 @@ struct ArchiveReader {
         return url
     }
 
+    /// Cleans an archive path component by component: backslashes become "/", and empty
+    /// and "." components are dropped. ".." is kept so extraction can refuse it.
     static func normalize(_ raw: String) -> String {
-        var p = raw.replacingOccurrences(of: "\\", with: "/")
-        while p.hasPrefix("/") { p.removeFirst() }
-        while p.hasPrefix("./") { p.removeFirst(2) }
-        while p.hasSuffix("/") { p.removeLast() }
-        return p
+        raw.replacingOccurrences(of: "\\", with: "/")
+            .split(separator: "/", omittingEmptySubsequences: true)
+            .filter { $0 != "." }
+            .joined(separator: "/")
+    }
+
+    /// `url` if nothing exists there, else "name 2.ext", "name 3.ext", ...
+    static func unusedURL(for url: URL) -> URL {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: url.path) else { return url }
+        let dir = url.deletingLastPathComponent()
+        let ext = url.pathExtension
+        let base = url.deletingPathExtension().lastPathComponent
+        var i = 2
+        while true {
+            let name = ext.isEmpty ? "\(base) \(i)" : "\(base) \(i).\(ext)"
+            let candidate = dir.appendingPathComponent(name)
+            if !fm.fileExists(atPath: candidate.path) { return candidate }
+            i += 1
+        }
+    }
+
+    // MARK: Quarantine
+
+    private static let quarantineAttr = "com.apple.quarantine"
+
+    /// The archive's quarantine flag (set by browsers, Mail, AirDrop...), if any.
+    static func quarantine(of url: URL) -> Data? {
+        url.withUnsafeFileSystemRepresentation { path -> Data? in
+            guard let path else { return nil }
+            let size = getxattr(path, quarantineAttr, nil, 0, 0, 0)
+            guard size > 0 else { return nil }
+            var data = Data(count: size)
+            let read = data.withUnsafeMutableBytes { getxattr(path, quarantineAttr, $0.baseAddress, size, 0, 0) }
+            return read == size ? data : nil
+        }
+    }
+
+    static func applyQuarantine(_ value: Data?, to url: URL) {
+        guard let value else { return }
+        url.withUnsafeFileSystemRepresentation { path in
+            guard let path else { return }
+            _ = value.withUnsafeBytes { setxattr(path, quarantineAttr, $0.baseAddress, value.count, 0, 0) }
+        }
     }
 
     // MARK: libarchive plumbing
@@ -271,16 +326,25 @@ struct ArchiveReader {
         }
     }
 
-    private func write(_ a: OpaquePointer, to file: URL) throws {
-        let partial = file.appendingPathExtension("partial")
-        FileManager.default.createFile(atPath: partial.path, contents: nil)
-        guard let handle = try? FileHandle(forWritingTo: partial) else {
-            throw ArchiveError.readFailed("Can't write \(file.lastPathComponent).")
-        }
+    /// Streams the current entry into a hidden, uniquely named file created exclusively
+    /// (O_EXCL, so nothing pre-existing is followed or truncated), then moves it into place.
+    /// `file` must not exist; the move fails rather than replace anything.
+    private func write(_ a: OpaquePointer, to file: URL, maxBytes: Int64 = .max,
+                       isCancelled: () -> Bool = { false }) throws {
+        let partial = file.deletingLastPathComponent()
+            .appendingPathComponent(".\(file.lastPathComponent).\(UUID().uuidString).partial")
+        let fd = partial.withUnsafeFileSystemRepresentation { open($0!, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644) }
+        guard fd >= 0 else { throw ArchiveError.readFailed("Can't write \(file.lastPathComponent).") }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var written: Int64 = 0
         do {
-            try drain(a) { try handle.write(contentsOf: Data($0)) }
+            try drain(a) { chunk in
+                if isCancelled() { throw ArchiveError.cancelled }
+                written += Int64(chunk.count)
+                if written > maxBytes { throw ArchiveError.tooLarge(maxBytes) }
+                try handle.write(contentsOf: Data(chunk))
+            }
             try handle.close()
-            _ = try? FileManager.default.removeItem(at: file)
             try FileManager.default.moveItem(at: partial, to: file)
         } catch {
             try? handle.close()

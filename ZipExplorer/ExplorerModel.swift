@@ -34,6 +34,7 @@ final class ExplorerModel: ObservableObject {
     private var nodesByID: [String: TreeNode] = [:]
     private var tempDir: URL?
     private var previewTask: Task<Void, Never>?
+    private var previewCancel = CancelFlag()
     private var cancelFlag = CancelFlag()
 
     static let previewLimit: Int64 = 500 * 1024 * 1024
@@ -152,7 +153,7 @@ final class ExplorerModel: ObservableObject {
     }
 
     func closeArchive() {
-        previewTask?.cancel()
+        cancelPreview()
         password = nil
         entries = []; roots = []; nodesByID = [:]; selection = []; expanded = []
         totalFiles = 0; totalSize = 0; isEncrypted = false; formatName = ""
@@ -190,7 +191,7 @@ final class ExplorerModel: ObservableObject {
 
     func lock() {
         password = nil
-        previewTask?.cancel()
+        cancelPreview()
         previewURL = nil
         removeTempDir()
         phase = .locked
@@ -198,8 +199,14 @@ final class ExplorerModel: ObservableObject {
 
     // MARK: Preview
 
-    func refreshPreview() {
+    /// Stops a preview mid-decryption; the task deletes whatever it wrote.
+    private func cancelPreview() {
+        previewCancel.cancel()
         previewTask?.cancel()
+    }
+
+    func refreshPreview() {
+        cancelPreview()
         previewURL = nil
         previewMessage = nil
         guard phase == .ready, let url = archiveURL else { return }
@@ -215,19 +222,30 @@ final class ExplorerModel: ObservableObject {
             previewMessage = "Too large to preview (\(Self.format(node.size))). Extract it instead."
             return
         }
-        let dest = ensureTempDir().appendingPathComponent(UUID().uuidString)
-            .appendingPathComponent(node.name)
+        let root = ensureTempDir()
+        let folder = root.appendingPathComponent(UUID().uuidString)
+        let dest = folder.appendingPathComponent(node.name)
         let pw = password
+        let flag = CancelFlag()
+        let limit = Self.previewLimit
+        previewCancel = flag
         previewMessage = "Decrypting…"
         previewTask = Task {
             let result: Result<Void, Error> = await Task.detached {
                 Result {
-                    try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(),
-                                                            withIntermediateDirectories: true)
-                    try ArchiveReader(url: url).extractFile(id, password: pw, to: dest)
+                    // No intermediate directories: if lock/close already removed the temp
+                    // root, this fails instead of recreating it.
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+                    try ArchiveReader(url: url).extractFile(id, password: pw, to: dest,
+                                                            maxBytes: limit,
+                                                            isCancelled: { flag.isCancelled })
                 }
             }.value
-            guard !Task.isCancelled, selection == [id] else { return }
+            // Locked, closed or reselected while decrypting: don't leave plaintext behind.
+            guard !flag.isCancelled, !Task.isCancelled, tempDir == root, selection == [id] else {
+                try? FileManager.default.removeItem(at: folder)
+                return
+            }
             switch result {
             case .success: previewURL = dest; previewMessage = nil
             case .failure(let e): previewMessage = e.localizedDescription

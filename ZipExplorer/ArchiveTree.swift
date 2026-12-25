@@ -37,7 +37,8 @@ enum ArchiveTree {
                 return n
             }
             let parentPath = (path as NSString).deletingLastPathComponent
-            let parent = folder(parentPath)
+            // deletingLastPathComponent always shortens a real path; stop if it ever doesn't.
+            let parent = parentPath == path ? root : folder(parentPath)
             let node = TreeNode(id: path, name: (path as NSString).lastPathComponent, isDirectory: true)
             parent.childList.append(node)
             index[path] = node
