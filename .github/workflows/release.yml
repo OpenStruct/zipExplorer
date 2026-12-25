@@ -81,8 +81,16 @@ jobs:
           xcodebuild build -project ZipExplorer.xcodeproj -scheme ZipExplorer -configuration Release \
             -derivedDataPath build \
             CODE_SIGN_IDENTITY="$SIGN_IDENTITY" DEVELOPMENT_TEAM="$TEAM_ID" \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" | tail -5
           test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Check universal binaries
+        run: |
+          for bin in "$APP/Contents/MacOS/zipExplorer" "$APP/Contents/PlugIns/ZipExplorerQuickLook.appex/Contents/MacOS/ZipExplorerQuickLook"; do
+            archs=$(lipo -archs "$bin"); echo "$(basename "$bin"): $archs"
+            case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) echo "::error::$bin is not universal ($archs)"; exit 1;; esac
+          done
 
       - name: Sign for distribution
         if: env.SIGNED == '1'

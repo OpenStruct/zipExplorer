@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 — 2026-12-25
+
+- The download is now a universal app that runs natively on Apple silicon (1.0.0 was Intel-only and ran through Rosetta).
+
 ## 1.0.0 — 2026-12-25
 
 First release.
