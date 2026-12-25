@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: macos-15-intel  # arm64 runners are capacity-constrained; release builds are universal anyway
     env:
       APP: build/Build/Products/Release/zipExplorer.app
       # Only yes/no flags at job level; each secret is passed to the one step that needs it.

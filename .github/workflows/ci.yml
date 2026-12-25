@@ -5,7 +5,7 @@ on:
   pull_request:
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: macos-15-intel  # arm64 runners are capacity-constrained; release builds are universal anyway
     steps:
       - uses: actions/checkout@v4
       - name: Generate project
