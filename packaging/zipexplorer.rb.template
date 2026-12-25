@@ -13,13 +13,13 @@ cask "zipexplorer" do
   end
 
   auto_updates true
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "zipExplorer.app"
 
   zap trash: [
-    "~/Library/Preferences/com.cradx.zipexplorer.plist",
     "~/Library/Caches/com.cradx.zipexplorer",
     "~/Library/HTTPStorages/com.cradx.zipexplorer",
+    "~/Library/Preferences/com.cradx.zipexplorer.plist",
   ]
 end
