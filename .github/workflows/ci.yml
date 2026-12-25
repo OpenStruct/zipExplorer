@@ -1,0 +1,19 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Unit tests
+        run: |
+          xcodebuild test -project ZipExplorer.xcodeproj -scheme ZipExplorer -destination 'platform=macOS' \
+            -derivedDataPath build CODE_SIGN_IDENTITY=- | tail -30
+          test "${PIPESTATUS[0]}" -eq 0

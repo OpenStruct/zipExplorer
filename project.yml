@@ -1,0 +1,151 @@
+name: ZipExplorer
+options:
+  bundleIdPrefix: com.cradx
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Local builds sign with the Cradx Apple Development certificate (macOS needs a real
+    # signature to load the Quick Look extension). The release workflow overrides these
+    # with Developer ID, or ad-hoc ("-") when no certificate is configured.
+    DEVELOPMENT_TEAM: YU4BNLHX28
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "Apple Development"
+    ENABLE_HARDENED_RUNTIME: YES
+    SWIFT_OBJC_BRIDGING_HEADER: ZipExplorer/ArchiveBridge.h
+
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.6.0"
+
+targets:
+  ZipExplorer:
+    type: application
+    platform: macOS
+    sources: [ZipExplorer]
+    dependencies:
+      - sdk: libarchive.tbd
+      - package: Sparkle
+      - target: ZipExplorerQuickLook
+        embed: true
+    settings:
+      base:
+        PRODUCT_NAME: zipExplorer
+        PRODUCT_BUNDLE_IDENTIFIER: com.cradx.zipexplorer
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: ZipExplorer/Info.plist
+      properties:
+        CFBundleDisplayName: zipExplorer
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: "MIT License · OpenStruct"
+        SUFeedURL: https://openstruct.github.io/zipExplorer/appcast.xml
+        SUPublicEDKey: Gm+ntzsilWmrcXHY71fvmF+kwSNRRMnhDA4YQhPjKzg=
+        SUEnableAutomaticChecks: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Archive
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.zip-archive
+              - com.pkware.zip-archive
+              - org.7-zip.7-zip-archive
+              - com.rarlab.rar-archive
+              - public.tar-archive
+              - org.gnu.gnu-zip-archive
+              - org.gnu.gnu-zip-tar-archive
+              - public.bzip2-archive
+              - org.tukaani.xz-archive
+              - public.cpio-archive
+              - com.apple.xar-archive
+        NSServices:
+          - NSMenuItem: { default: Open in zipExplorer }
+            NSMessage: openArchives
+            NSPortName: zipExplorer
+            NSRequiredContext: {}
+            NSSendFileTypes:
+              - public.zip-archive
+              - org.7-zip.7-zip-archive
+              - com.rarlab.rar-archive
+              - public.tar-archive
+              - org.gnu.gnu-zip-archive
+              - org.gnu.gnu-zip-tar-archive
+              - public.bzip2-archive
+              - org.tukaani.xz-archive
+          - NSMenuItem: { default: Compress with Password }
+            NSMessage: compressFiles
+            NSPortName: zipExplorer
+            NSRequiredContext: {}
+            NSSendFileTypes: [public.item]
+
+  ZipExplorerQuickLook:
+    type: app-extension
+    platform: macOS
+    sources:
+      - ZipExplorerQuickLook
+      - ZipExplorer/ArchiveReader.swift
+      - ZipExplorer/ArchiveTree.swift
+    dependencies:
+      - sdk: libarchive.tbd
+      - sdk: Quartz.framework
+    settings:
+      base:
+        PRODUCT_NAME: ZipExplorerQuickLook
+        PRODUCT_BUNDLE_IDENTIFIER: com.cradx.zipexplorer.quicklook
+        CODE_SIGN_ENTITLEMENTS: ZipExplorerQuickLook/ZipExplorerQuickLook.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: ZipExplorerQuickLook/Info.plist
+      properties:
+        CFBundleDisplayName: zipExplorer Quick Look
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.preview
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewProvider
+          NSExtensionAttributes:
+            QLIsDataBasedPreview: true
+            QLSupportsSearchableItems: false
+            QLSupportedContentTypes:
+              - public.zip-archive
+              - com.pkware.zip-archive
+              - org.7-zip.7-zip-archive
+              - com.rarlab.rar-archive
+              - public.tar-archive
+              - org.gnu.gnu-zip-archive
+              - org.gnu.gnu-zip-tar-archive
+              - public.bzip2-archive
+              - org.tukaani.xz-archive
+    entitlements:
+      path: ZipExplorerQuickLook/ZipExplorerQuickLook.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+
+  ZipExplorerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [ZipExplorerTests]
+    dependencies:
+      - target: ZipExplorer
+    settings:
+      base:
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/zipExplorer.app/Contents/MacOS/zipExplorer"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  ZipExplorer:
+    build:
+      targets:
+        ZipExplorer: all
+        ZipExplorerTests: [test]
+    test:
+      targets: [ZipExplorerTests]

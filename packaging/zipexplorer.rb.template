@@ -1,0 +1,25 @@
+cask "zipexplorer" do
+  version "__VERSION__"
+  sha256 "__SHA256__"
+
+  url "https://github.com/OpenStruct/zipExplorer/releases/download/v#{version}/zipExplorer.dmg"
+  name "zipExplorer"
+  desc "Open password-protected zips (AES), 7z, RAR and tar.gz; create encrypted zips"
+  homepage "https://openstruct.github.io/zipExplorer/"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  auto_updates true
+  depends_on macos: ">= :sonoma"
+
+  app "zipExplorer.app"
+
+  zap trash: [
+    "~/Library/Preferences/com.cradx.zipexplorer.plist",
+    "~/Library/Caches/com.cradx.zipexplorer",
+    "~/Library/HTTPStorages/com.cradx.zipexplorer",
+  ]
+end

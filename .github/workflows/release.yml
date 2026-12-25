@@ -1,0 +1,191 @@
+name: Release
+
+# Push a tag like v1.2.0 to build, sign, notarize and publish a release.
+#
+# Secrets (all optional; without the Developer ID ones the app is ad-hoc signed and
+# users have to approve it once in System Settings):
+#   DEVELOPER_ID_P12           base64 of a "Developer ID Application" certificate + key (.p12)
+#   DEVELOPER_ID_P12_PASSWORD  password of that .p12
+#   APPLE_ID                   Apple ID email used for notarization
+#   APPLE_APP_PASSWORD         app-specific password for that Apple ID
+#   APPLE_TEAM_ID              team ID, e.g. YU4BNLHX28
+#   SPARKLE_PRIVATE_KEY        EdDSA key from Sparkle's generate_keys -x (signs updates)
+#   TAP_TOKEN                  token with push access to OpenStruct/homebrew-tap (updates the cask)
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-15
+    env:
+      APP: build/Build/Products/Release/zipExplorer.app
+      DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+      DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+      TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        run: |
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Test
+        run: |
+          xcodebuild test -project ZipExplorer.xcodeproj -scheme ZipExplorer -destination 'platform=macOS' \
+            -derivedDataPath build CODE_SIGN_IDENTITY=- | tail -25
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Import Developer ID certificate
+        run: |
+          if [ -z "$DEVELOPER_ID_P12" ]; then
+            echo "No Developer ID certificate: building ad-hoc signed."
+            echo "SIGN_IDENTITY=-" >> "$GITHUB_ENV"
+            echo "SIGNED=0" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          KC="$RUNNER_TEMP/release.keychain-db"
+          KC_PW="$(uuidgen)"
+          security create-keychain -p "$KC_PW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KC_PW" "$KC"
+          echo "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          echo "SIGN_IDENTITY=Developer ID Application" >> "$GITHUB_ENV"
+          echo "SIGNED=1" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          xcodebuild build -project ZipExplorer.xcodeproj -scheme ZipExplorer -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="$SIGN_IDENTITY" DEVELOPMENT_TEAM="${APPLE_TEAM_ID:-YU4BNLHX28}" \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" | tail -5
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Sign for distribution
+        if: env.SIGNED == '1'
+        run: |
+          # Inside-out, with hardened runtime and secure timestamps, as notarization requires.
+          SP="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+          sign() { codesign --force --options runtime --timestamp -s "$SIGN_IDENTITY" "$@"; }
+          sign "$SP/XPCServices/Installer.xpc"
+          sign --preserve-metadata=entitlements "$SP/XPCServices/Downloader.xpc"
+          sign "$SP/Autoupdate"
+          sign "$SP/Updater.app"
+          sign "$APP/Contents/Frameworks/Sparkle.framework"
+          sign --entitlements ZipExplorerQuickLook/ZipExplorerQuickLook.entitlements \
+            "$APP/Contents/PlugIns/ZipExplorerQuickLook.appex"
+          sign "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+
+      - name: Notarize app
+        if: env.SIGNED == '1' && env.APPLE_ID != ''
+        run: |
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --apple-id "$APPLE_ID" \
+            --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+          xcrun stapler staple "$APP"
+
+      - name: Package
+        run: |
+          mkdir -p dist dmgroot
+          cp -R "$APP" dmgroot/
+          ln -s /Applications dmgroot/Applications
+          hdiutil create -volname "zipExplorer" -srcfolder dmgroot -ov -format UDZO dist/zipExplorer.dmg
+          if [ "$SIGNED" = "1" ]; then
+            codesign --force --timestamp -s "$SIGN_IDENTITY" dist/zipExplorer.dmg
+            if [ -n "$APPLE_ID" ]; then
+              xcrun notarytool submit dist/zipExplorer.dmg --apple-id "$APPLE_ID" \
+                --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+              xcrun stapler staple dist/zipExplorer.dmg
+            fi
+          fi
+          ditto -c -k --keepParent "$APP" "dist/zipExplorer-$VERSION.zip"
+          shasum -a 256 dist/zipExplorer.dmg | awk '{print $1}' > dist/zipExplorer.dmg.sha256
+          echo "DMG_SHA=$(cat dist/zipExplorer.dmg.sha256)" >> "$GITHUB_ENV"
+
+      - name: Release notes
+        run: |
+          # The section of CHANGELOG.md for this version, if there is one.
+          awk -v v="$VERSION" '
+            /^## / { if (found) exit; if (index($0, v)) { found=1; next } }
+            found { print }' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "zipExplorer $VERSION" > notes.md
+          if [ "$SIGNED" != "1" ]; then
+            printf '\n**First launch:** this build is not notarized yet. If macOS says it can’t verify the developer, open System Settings → Privacy & Security and choose **Open Anyway** (once).\n' >> notes.md
+          fi
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/zipExplorer.dmg "dist/zipExplorer-$VERSION.zip" dist/zipExplorer.dmg.sha256 \
+            --title "zipExplorer $VERSION" --notes-file notes.md
+
+      - name: Update Sparkle appcast
+        if: env.SPARKLE_PRIVATE_KEY != ''
+        run: |
+          SIGN_UPDATE=$(find build/SourcePackages/artifacts -name sign_update -type f | head -1)
+          ATTRS=$(echo "$SPARKLE_PRIVATE_KEY" | "$SIGN_UPDATE" --ed-key-file - dist/zipExplorer.dmg)
+          URL="https://github.com/OpenStruct/zipExplorer/releases/download/$GITHUB_REF_NAME/zipExplorer.dmg"
+          DATE=$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")
+          git fetch origin main && git checkout main
+          cat > docs/appcast.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>zipExplorer</title>
+              <link>https://openstruct.github.io/zipExplorer/appcast.xml</link>
+              <description>zipExplorer updates</description>
+              <language>en</language>
+              <item>
+                <title>Version $VERSION</title>
+                <pubDate>$DATE</pubDate>
+                <sparkle:version>$BUILD_NUMBER</sparkle:version>
+                <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+                <sparkle:releaseNotesLink>https://github.com/OpenStruct/zipExplorer/releases/tag/$GITHUB_REF_NAME</sparkle:releaseNotesLink>
+                <enclosure url="$URL" $ATTRS type="application/octet-stream"/>
+              </item>
+            </channel>
+          </rss>
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/appcast.xml
+          git commit -m "Appcast: zipExplorer $VERSION"
+          git push origin main
+
+      - name: Update Homebrew cask
+        if: env.TAP_TOKEN != ''
+        run: |
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/OpenStruct/homebrew-tap.git" tap
+          mkdir -p tap/Casks
+          sed -e "s/__VERSION__/$VERSION/" -e "s/__SHA256__/$DMG_SHA/" packaging/zipexplorer.rb.template > tap/Casks/zipexplorer.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Casks/zipexplorer.rb
+          git commit -m "zipexplorer $VERSION"
+          git push

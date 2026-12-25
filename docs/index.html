@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zipExplorer — Open Password-Protected Zip Files on Mac (AES, 7z, RAR) · Free</title>
+<meta name="description" content="Free, open-source Mac app that opens password-protected zip files Archive Utility can't, including AES-256. Browse and preview before you extract, create encrypted zips, and open 7z, RAR and tar.gz. No account, no tracking.">
+<link rel="canonical" href="https://openstruct.github.io/zipExplorer/">
+<meta name="theme-color" content="#eef2f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12171c" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="preload" href="MonaSans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="alternate" type="application/rss+xml" title="zipExplorer updates" href="appcast.xml">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="zipExplorer">
+<meta property="og:title" content="zipExplorer — open the zip your Mac won't">
+<meta property="og:description" content="Free, open-source Mac app for password-protected zips (AES-256 and ZipCrypto), 7z, RAR and tar.gz. Browse, preview, extract, and create encrypted zips.">
+<meta property="og:url" content="https://openstruct.github.io/zipExplorer/">
+<meta property="og:image" content="https://openstruct.github.io/zipExplorer/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="zipExplorer window showing the folders inside Client Handover.zip">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="zipExplorer — open the zip your Mac won't">
+<meta name="twitter:description" content="Free, open-source Mac app for password-protected zips, 7z, RAR and tar.gz.">
+<meta name="twitter:image" content="https://openstruct.github.io/zipExplorer/og.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "zipExplorer",
+  "description": "Free, open-source macOS app that opens password-protected zip files (AES-256 and ZipCrypto), browses and previews their contents, creates encrypted zips, and reads 7z, RAR and tar archives.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "macOS 14 or later",
+  "softwareVersion": "1.0.0",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://openstruct.github.io/zipExplorer/",
+  "downloadUrl": "https://github.com/OpenStruct/zipExplorer/releases/latest",
+  "codeRepository": "https://github.com/OpenStruct/zipExplorer",
+  "screenshot": "https://openstruct.github.io/zipExplorer/screenshot-browse.png",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Organization", "name": "OpenStruct", "url": "https://github.com/OpenStruct" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "Why can't my Mac open a password-protected zip file?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Archive Utility, the Mac's built-in unzipper, only understands the old ZipCrypto encryption. Zips made with 7-Zip, WinZip, WinRAR or most Windows tools usually use AES-256, so Archive Utility fails with an error such as 'Unable to expand' or 'Operation not permitted'. zipExplorer opens both kinds." } },
+    { "@type": "Question", "name": "Can zipExplorer recover a forgotten zip password?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. zipExplorer opens archives when you know the password. It does not guess or crack passwords." } },
+    { "@type": "Question", "name": "How do I make a password-protected zip on a Mac?",
+      "acceptedAnswer": { "@type": "Answer", "text": "In zipExplorer choose New Encrypted Zip, or right-click files in Finder and choose Compress with Password. Pick a password and AES-256 encryption, and the zip opens in 7-Zip, WinZip, WinRAR and zipExplorer." } },
+    { "@type": "Question", "name": "Does zipExplorer open 7z and RAR files?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes, along with tar, tar.gz, tgz, tar.bz2, tar.xz, gz, bz2, xz, ISO, cpio, xar, cab and lzh. Password-protected 7z and RAR archives are not supported yet; password-protected zip files are." } },
+    { "@type": "Question", "name": "Is zipExplorer free and safe?",
+      "acceptedAnswer": { "@type": "Answer", "text": "It's free and open source under the MIT license. It makes no network requests except an optional update check, keeps your password only in memory, and refuses archive entries that try to write outside the folder you choose." } }
+  ]
+}
+</script>
+<style>
+  @font-face { font-family: "Mona Sans"; src: url("MonaSans.woff2") format("woff2"); font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; }
+  :root {
+    --canvas: #eef2f5; --surface: #ffffff; --raised: #f6f8fa;
+    --ink: #14212b; --ink-soft: #55626d; --ink-faint: #8a959e; --line: #d8dfe5;
+    --brand: #2563eb; --brand-2: #14b8a6; --lock: #d97706; --ok: #2f9e6e; --focus: #3e8ef7;
+    --sans: "Mona Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --canvas: #12171c; --surface: #1b2229; --raised: #222a32;
+      --ink: #e8eef2; --ink-soft: #a0acb5; --ink-faint: #6f7b85; --line: #2c353d;
+      --brand: #5b8def; --lock: #f0b65a; --ok: #6fd3a0;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--canvas); color: var(--ink); font: 17px/1.6 var(--sans); }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+  .brand { display: flex; gap: 10px; align-items: center; font-weight: 700; font-stretch: 112%; text-decoration: none; }
+  .brand img { width: 30px; height: 30px; }
+  .gh { display: inline-flex; gap: 8px; align-items: center; text-decoration: none; font-weight: 600; font-size: 15px;
+        padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .gh:hover { border-color: var(--ink-faint); }
+
+  header { padding: 48px 0 40px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: start; }
+  .appicon { width: 168px; height: 168px; filter: drop-shadow(0 14px 28px rgba(20, 33, 43, .22)); }
+  h1 { font-size: clamp(38px, 6.4vw, 76px); line-height: 1.02; letter-spacing: -0.025em; font-weight: 800; font-stretch: 116%; margin: 0; max-width: 14ch; }
+  .lede { font-size: clamp(18px, 2vw, 21px); color: var(--ink-soft); max-width: 58ch; margin: 24px 0 32px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 0 22px; min-height: 52px; border-radius: 12px; font-weight: 650; text-decoration: none;
+         border: 1px solid var(--line); background: var(--surface); }
+  .btn:hover { border-color: var(--ink-faint); }
+  .btn.primary { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+  .btn.primary:hover { opacity: .9; }
+  .cmd { display: flex; align-items: center; gap: 4px; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px 6px 6px 18px;
+         font: 15px var(--mono); max-width: 100%; }
+  .cmd code { white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .cmd code::-webkit-scrollbar { display: none; }
+  .cmd .p { opacity: .5; user-select: none; margin-right: 8px; }
+  .copy { flex: none; font: 600 14px var(--sans); color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 8px;
+          padding: 8px 14px; cursor: pointer; margin-left: 10px; }
+  .copy:hover { border-color: var(--ink-faint); }
+  .fine { font-size: 14px; color: var(--ink-faint); margin-top: 14px; max-width: 72ch; }
+
+  .hero-shot { margin: 8px 0 0; }
+  .hero-shot img { width: 100%; height: auto; display: block; }
+
+  section { padding: 88px 0 0; }
+  h2 { font-size: clamp(28px, 3.6vw, 42px); line-height: 1.1; letter-spacing: -0.02em; font-weight: 780; font-stretch: 112%; margin: 0 0 16px; max-width: 22ch; }
+  .intro { color: var(--ink-soft); max-width: 62ch; margin: 0 0 36px; }
+
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px 26px; }
+  .card h3 { margin: 0 0 12px; font-size: 18px; font-weight: 700; }
+  .card ul { margin: 0; padding: 0; list-style: none; }
+  .card li { padding: 8px 0 8px 30px; position: relative; color: var(--ink-soft); border-top: 1px solid var(--line); }
+  .card li:first-child { border-top: 0; }
+  .card li::before { position: absolute; left: 2px; top: 8px; font-weight: 800; }
+  .card.no li::before { content: "✕"; color: #d0453a; }
+  .card.yes li::before { content: "✓"; color: var(--ok); }
+  .card.yes { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
+
+  .finds { border-top: 1px solid var(--line); }
+  .find { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) 110px; gap: 24px; padding: 20px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .find h3 { margin: 0; font-size: 18px; font-weight: 680; }
+  .find p { margin: 0; color: var(--ink-soft); font-size: 16px; }
+  .find p code, .find p kbd { font: 14px var(--mono); color: var(--ink); }
+  .find .tag { justify-self: end; font-size: 13px; font-weight: 650; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+  .tag.new { background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); }
+  .tag.lock { background: color-mix(in srgb, var(--lock) 18%, transparent); color: var(--lock); }
+  .tag.finder { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 24px; }
+  figure { margin: 0; }
+  figure img { width: 100%; height: auto; display: block; }
+  figure img.framed { border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+  figcaption { font-size: 15px; color: var(--ink-soft); margin-top: 12px; }
+  figcaption b { color: var(--ink); }
+
+  .safety { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px; border-top: 1px solid var(--line); }
+  .safety div { padding: 22px 0; border-bottom: 1px solid var(--line); }
+  .safety h3 { margin: 0 0 6px; font-size: 18px; font-weight: 680; }
+  .safety p { margin: 0; color: var(--ink-soft); font-size: 16px; }
+
+  .faq { border-top: 1px solid var(--line); max-width: 820px; }
+  details { border-bottom: 1px solid var(--line); }
+  summary { cursor: pointer; list-style: none; padding: 22px 40px 22px 0; font-size: 19px; font-weight: 650; position: relative; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; position: absolute; right: 4px; top: 18px; font-size: 26px; font-weight: 400; color: var(--ink-faint); transition: transform .2s; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { margin: 0 0 22px; color: var(--ink-soft); max-width: 68ch; }
+  details code { font: 15px var(--mono); color: var(--ink); }
+
+  .end { padding: 96px 0 0; }
+  .end h2 { max-width: 18ch; }
+  footer { padding: 72px 0 40px; color: var(--ink-faint); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+  @media (max-width: 760px) {
+    .wrap { padding: 0 16px; }
+    header { padding-top: 24px; grid-template-columns: 1fr; }
+    .appicon { width: 104px; height: 104px; order: -1; }
+    .find { grid-template-columns: 1fr; gap: 6px; }
+    .find .tag { justify-self: start; }
+    .shots, .safety, .compare { grid-template-columns: 1fr; }
+    section { padding-top: 64px; }
+    .cmd { font-size: 13px; flex: 1 1 100%; }
+    .cta .btn { flex: 1 1 auto; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav aria-label="Main">
+    <a class="brand" href="./" aria-label="zipExplorer home"><img src="favicon.png" alt="" width="30" height="30">zipExplorer</a>
+    <a class="gh" href="https://github.com/OpenStruct/zipExplorer">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+  </nav>
+
+  <header>
+    <div>
+      <h1>Open the zip your Mac says it can't.</h1>
+      <p class="lede">zipExplorer is a free, open-source Mac app for password-protected zip files, including the AES-256 zips that Archive Utility refuses. See what's inside before you extract, preview any file, make encrypted zips of your own, and open 7z, RAR and tar.gz too.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/OpenStruct/zipExplorer/releases/latest/download/zipExplorer.dmg">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg>
+          Download for Mac
+        </a>
+        <div class="cmd"><code><span class="p">$</span>brew install --cask openstruct/tap/zipexplorer</code><button class="copy" data-copy="brew install --cask openstruct/tap/zipexplorer">Copy</button></div>
+      </div>
+      <p class="fine">Version 1.0.0 · macOS 14 Sonoma or later · Apple silicon and Intel · MIT licensed · updates itself</p>
+    </div>
+    <img class="appicon" src="icon-512.png" width="168" height="168" alt="zipExplorer app icon: a zipped document with a padlock">
+  </header>
+
+  <figure class="hero-shot">
+    <img src="screenshot-browse.png" width="1600" height="986" alt="zipExplorer showing the folders inside Client Handover.zip: Contracts, Data, Designs and a README, with sizes">
+  </figure>
+
+  <section aria-labelledby="why">
+    <h2 id="why">Why your Mac won't open it</h2>
+    <p class="intro">The Mac's built-in Archive Utility only knows ZipCrypto, the encryption zip files used in the 1990s. Zips from 7-Zip, WinZip, WinRAR and most Windows tools use AES-256, so you get “Unable to expand” or “Operation not permitted” even with the right password.</p>
+    <div class="compare">
+      <div class="card no">
+        <h3>Archive Utility</h3>
+        <ul>
+          <li>Fails on AES-encrypted zips</li>
+          <li>Extracts everything, blind, before you see anything</li>
+          <li>Can't make a password-protected zip without Terminal</li>
+          <li>No 7z or RAR</li>
+        </ul>
+      </div>
+      <div class="card yes">
+        <h3>zipExplorer</h3>
+        <ul>
+          <li>Opens AES-256, AES-128 and ZipCrypto zips</li>
+          <li>Browse the folders and preview any file first</li>
+          <li>New Encrypted Zip in two clicks, AES-256 by default</li>
+          <li>7z, RAR, tar.gz, tgz, bz2, xz, ISO and more</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="features">
+    <h2 id="features">Everything you need for archives</h2>
+    <p class="intro">One small native app that replaces Archive Utility, The Unarchiver and Terminal's <code>zip -e</code>.</p>
+    <div class="finds">
+      <div class="find"><h3>Password-protected zips</h3><p>Type the password once. zipExplorer checks it against the archive before showing anything and tells you straight away if it's wrong.</p><span class="tag lock">AES + ZipCrypto</span></div>
+      <div class="find"><h3>Browse before you extract</h3><p>Folders, files and sizes in a tree. Press a file to preview it with Quick Look: PDFs, images, video, text, code.</p><span class="tag new">preview</span></div>
+      <div class="find"><h3>Extract just what you need</h3><p>Pick files or folders and press <kbd>⌘E</kbd>, or <kbd>⇧⌘E</kbd> to extract everything into a new folder. Finder opens on the result.</p><span class="tag new">selective</span></div>
+      <div class="find"><h3>Make encrypted zips</h3><p>Drop files on the window or press <kbd>⌘N</kbd>. Choose a password; AES-256 zips open in 7-Zip, WinZip, WinRAR and on Windows tools that support AES.</p><span class="tag lock">AES-256</span></div>
+      <div class="find"><h3>More than zip</h3><p><code>7z</code>, <code>rar</code>, <code>tar</code>, <code>tar.gz</code>, <code>tgz</code>, <code>tar.bz2</code>, <code>tar.xz</code>, <code>gz</code>, <code>bz2</code>, <code>xz</code>, <code>iso</code>, <code>cpio</code>, <code>xar</code>, <code>cab</code>, <code>lzh</code>.</p><span class="tag new">15 formats</span></div>
+      <div class="find"><h3>Built into Finder</h3><p>Press space on an archive to see its contents in Quick Look, even when it's encrypted. Right-click files for <b>Compress with Password</b>, or archives for <b>Open in zipExplorer</b>.</p><span class="tag finder">Finder</span></div>
+      <div class="find"><h3>Updates itself</h3><p>New versions install in the background with Sparkle, verified with a signature so only genuine releases are accepted.</p><span class="tag finder">automatic</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="see">
+    <h2 id="see">See it</h2>
+    <div class="shots">
+      <figure><img src="screenshot-locked.png" width="1600" height="986" loading="lazy" alt="Password sheet: Client Handover.zip is encrypted, enter password"><figcaption><b>Unlock.</b> The file list is readable right away; the password unlocks the contents.</figcaption></figure>
+      <figure><img src="screenshot-compress.png" width="1600" height="986" loading="lazy" alt="New encrypted zip sheet with AES-256 selected, password and confirm fields"><figcaption><b>Create.</b> AES-256 by default, a strength meter, and a warning if you pick weak ZipCrypto.</figcaption></figure>
+      <figure><img class="framed" src="screenshot-quicklook.png" width="1400" height="1066" loading="lazy" alt="Finder Quick Look preview listing the encrypted files inside Client Handover.zip"><figcaption><b>Quick Look.</b> Press space in Finder to see what's inside any archive, no app window needed.</figcaption></figure>
+      <figure><img src="screenshot-browse.png" width="1600" height="986" loading="lazy" alt="zipExplorer browsing the contents of an archive"><figcaption><b>Browse.</b> Folders open, sizes add up, and one click extracts the part you need.</figcaption></figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="safe">
+    <h2 id="safe">Built to be trusted with your files</h2>
+    <div class="safety">
+      <div><h3>Stays on your Mac</h3><p>No account, no analytics, no uploads. The only network request is the optional update check against this site.</p></div>
+      <div><h3>Your password stays in memory</h3><p>It's never written to disk or logs. Press <kbd>⌘L</kbd> to lock the archive again and forget it; it's cleared when you close the archive or quit.</p></div>
+      <div><h3>Blocks malicious archives</h3><p>Entries that try to write outside your chosen folder (<code>../</code> paths, absolute paths) and symlinks are refused.</p></div>
+      <div><h3>Previews are cleaned up</h3><p>Files you preview are decrypted to a private temporary folder that's deleted when you lock, close or quit.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="faq">
+    <h2 id="faq">Questions</h2>
+    <div class="faq">
+      <details open><summary>Why can't my Mac open a password-protected zip file?</summary>
+        <p>Archive Utility only understands the old ZipCrypto encryption. Zips made with 7-Zip, WinZip, WinRAR and most Windows tools use AES-256, so it fails with “Unable to expand” or “Operation not permitted”. zipExplorer opens both.</p></details>
+      <details><summary>Can it recover a forgotten password?</summary>
+        <p>No. zipExplorer opens archives when you know the password; it doesn't guess or crack passwords.</p></details>
+      <details><summary>How do I make a password-protected zip on a Mac?</summary>
+        <p>Press <code>⌘N</code> in zipExplorer, drop files on its window, or right-click files in Finder and choose <b>Compress with Password</b>. Pick a password and keep AES-256 selected. Note that file names stay visible in any zip; only the contents are encrypted.</p></details>
+      <details><summary>Does it open 7z and RAR files?</summary>
+        <p>Yes, plus tar, tar.gz, tgz, tar.bz2, tar.xz, gz, bz2, xz, ISO, cpio, xar, cab and lzh. Password-protected 7z and RAR archives aren't supported yet; password-protected zips are.</p></details>
+      <details><summary>macOS says it can't verify the developer. What do I do?</summary>
+        <p>Open <b>System Settings → Privacy &amp; Security</b>, scroll down to the message about zipExplorer and choose <b>Open Anyway</b>. You only need to do this once, and only until releases are notarized by Apple.</p></details>
+      <details><summary>Where's the Finder right-click menu?</summary>
+        <p>After the first launch, right-click files in Finder and look under <b>Quick Actions</b> or <b>Services</b>. If it's missing, turn it on in <b>System Settings → Keyboard → Keyboard Shortcuts → Services → Files and Folders</b>.</p></details>
+    </div>
+  </section>
+
+  <section class="end" aria-labelledby="start">
+    <h2 id="start">Stop fighting Archive Utility</h2>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/OpenStruct/zipExplorer/releases/latest/download/zipExplorer.dmg">Download for Mac</a>
+      <a class="btn" href="https://github.com/OpenStruct/zipExplorer">Star on GitHub</a>
+    </div>
+  </section>
+
+  <footer>
+    <span>zipExplorer 1.0.0 · MIT License · made by <a href="https://github.com/OpenStruct">OpenStruct</a></span>
+    <span><a href="https://github.com/OpenStruct/zipExplorer/issues">Report an issue</a> · <a href="https://github.com/OpenStruct/zipExplorer/blob/main/CHANGELOG.md">Changelog</a></span>
+  </footer>
+</div>
+
+<script>
+document.querySelectorAll(".copy").forEach(b => b.addEventListener("click", () => {
+  navigator.clipboard.writeText(b.dataset.copy).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy", 1600); });
+}));
+</script>
+</body>
+</html>
